@@ -1,5 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react'
 import React, { Fragment, createElement, createRef, useEffect } from 'react'
+import { flushSync } from 'react-dom'
 import {
   MenuState,
   assertActiveElement,
@@ -3603,4 +3604,68 @@ describe('transitions', () => {
       assertActiveElement(getMenuButton())
     })
   )
+})
+
+describe('Form submission', () => {
+  it.each(['click', 'Enter', 'Space'])('should submit a form using %s', async (action) => {
+    let submit = jest.fn((event) => {
+      event.preventDefault()
+      expect(event.currentTarget.isConnected).toBe(true)
+    })
+
+    render(
+      <Menu>
+        <MenuButton>My account</MenuButton>
+        <MenuItems>
+          <form
+            // Flush click updates before the browser runs the submit default action.
+            onClick={() => flushSync(() => {})}
+            onSubmit={submit}
+          >
+            <MenuItem>
+              <button type="submit">Sign out</button>
+            </MenuItem>
+          </form>
+        </MenuItems>
+      </Menu>
+    )
+
+    await click(getMenuButton())
+    if (action === 'click') {
+      await click(getMenuItems()[0])
+    } else {
+      await press(Keys.ArrowDown)
+      await press(Keys[action])
+    }
+
+    expect(submit).toHaveBeenCalledTimes(1)
+    assertMenu({ state: MenuState.InvisibleUnmounted })
+  })
+})
+
+describe('Canceled form submission', () => {
+  it('should leave the menu open when a submit click is prevented', async () => {
+    let submit = jest.fn((event) => event.preventDefault())
+
+    render(
+      <Menu>
+        <MenuButton>My account</MenuButton>
+        <MenuItems>
+          <form onSubmit={submit}>
+            <MenuItem>
+              <button type="submit" onClick={(event) => event.preventDefault()}>
+                Sign out
+              </button>
+            </MenuItem>
+          </form>
+        </MenuItems>
+      </Menu>
+    )
+
+    await click(getMenuButton())
+    await click(getMenuItems()[0])
+
+    expect(submit).not.toHaveBeenCalled()
+    assertMenu({ state: MenuState.Visible })
+  })
 })
