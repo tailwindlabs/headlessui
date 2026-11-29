@@ -613,6 +613,7 @@ function ItemFn<TTag extends ElementType = typeof DEFAULT_ITEM_TAG>(
   let internalId = useId()
   let { id = `headlessui-menu-item-${internalId}`, disabled = false, ...theirProps } = props
   let machine = useMenuMachineContext('Menu.Item')
+  let d = useDisposables()
 
   let active = useSlice(machine, (state) => machine.selectors.isActive(state, id))
 
@@ -654,8 +655,11 @@ function ItemFn<TTag extends ElementType = typeof DEFAULT_ITEM_TAG>(
 
   let handleClick = useEvent((event: MouseEvent) => {
     if (disabled) return event.preventDefault()
-    machine.send({ type: ActionTypes.CloseMenu })
-    restoreFocusIfNecessary(machine.state.buttonElement)
+    // Let the browser submit forms before removing the menu from the DOM.
+    d.requestAnimationFrame(() => {
+      machine.send({ type: ActionTypes.CloseMenu })
+      restoreFocusIfNecessary(machine.state.buttonElement)
+    })
   })
 
   let handleFocus = useEvent(() => {

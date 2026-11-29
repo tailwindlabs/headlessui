@@ -3608,3 +3608,67 @@ describe('Mouse interactions', () => {
     expect(clickHandler).not.toHaveBeenCalled()
   })
 })
+
+describe('Form submission', () => {
+  it.each(['click', 'Enter', 'Space'])('should submit a form using %s', async (action) => {
+    let submit = jest.fn((event) => {
+      event.preventDefault()
+      expect(event.currentTarget.isConnected).toBe(true)
+    })
+
+    renderTemplate({
+      template: jsx`
+        <Menu>
+          <MenuButton>My account</MenuButton>
+          <MenuItems>
+            <form @submit="submit">
+              <MenuItem>
+                <button type="submit">Sign out</button>
+              </MenuItem>
+            </form>
+          </MenuItems>
+        </Menu>
+      `,
+      setup: () => ({ submit }),
+    })
+
+    await click(getMenuButton())
+    if (action === 'click') {
+      await click(getMenuItems()[0])
+    } else {
+      await press(Keys.ArrowDown)
+      await press(Keys[action])
+    }
+
+    expect(submit).toHaveBeenCalledTimes(1)
+    assertMenu({ state: MenuState.InvisibleUnmounted })
+  })
+})
+
+describe('Canceled form submission', () => {
+  it('should leave the menu open when a submit click is prevented', async () => {
+    let submit = jest.fn((event) => event.preventDefault())
+
+    renderTemplate({
+      template: jsx`
+        <Menu>
+          <MenuButton>My account</MenuButton>
+          <MenuItems>
+            <form @submit="submit">
+              <MenuItem>
+                <button type="submit" @click.prevent>Sign out</button>
+              </MenuItem>
+            </form>
+          </MenuItems>
+        </Menu>
+      `,
+      setup: () => ({ submit }),
+    })
+
+    await click(getMenuButton())
+    await click(getMenuItems()[0])
+
+    expect(submit).not.toHaveBeenCalled()
+    assertMenu({ state: MenuState.Visible })
+  })
+})

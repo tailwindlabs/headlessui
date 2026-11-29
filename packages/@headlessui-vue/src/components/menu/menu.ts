@@ -13,6 +13,7 @@ import {
   type Ref,
   type UnwrapNestedRefs,
 } from 'vue'
+import { useDisposables } from '../../hooks/use-disposables'
 import { useId } from '../../hooks/use-id'
 import { useOutsideClick } from '../../hooks/use-outside-click'
 import { useResolveButtonType } from '../../hooks/use-resolve-button-type'
@@ -502,6 +503,7 @@ export let MenuItem = defineComponent({
   },
   setup(props, { slots, attrs, expose }) {
     let api = useMenuContext('MenuItem')
+    let d = useDisposables()
     let internalItemRef = ref<HTMLElement | null>(null)
 
     expose({ el: internalItemRef, $el: internalItemRef })
@@ -533,8 +535,11 @@ export let MenuItem = defineComponent({
 
     function handleClick(event: MouseEvent) {
       if (props.disabled) return event.preventDefault()
-      api.closeMenu()
-      restoreFocusIfNecessary(dom(api.buttonRef))
+      // Let the browser submit forms before removing the menu from the DOM.
+      d.requestAnimationFrame(() => {
+        api.closeMenu()
+        restoreFocusIfNecessary(dom(api.buttonRef))
+      })
     }
 
     function handleFocus() {
