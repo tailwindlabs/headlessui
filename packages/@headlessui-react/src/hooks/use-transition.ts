@@ -239,6 +239,11 @@ function transition(
   // This means that no transition happens at all. To fix this, we delay the
   // actual transition by one frame.
   d.nextFrame(() => {
+    // Remember what the element looked like _before_ we start the transition.
+    // This allows us to detect whether React already committed the new classes
+    // to the DOM, or whether we are still looking at a stale element.
+    let before = transitionStateOf(node)
+
     // Initiate the transition by applying the new classes.
     run()
 
@@ -246,14 +251,30 @@ function transition(
     // We wait for a frame such that the browser has time to flush the changes
     // to the DOM.
     d.requestAnimationFrame(() => {
-      d.add(waitForTransition(node, done))
+      d.add(waitForTransition(node, before, done))
     })
   })
 
   return d.dispose
 }
 
-function waitForTransition(node: HTMLElement | null, done: () => void) {
+// The amount of extra frames we are willing to wait for a transition to show
+// up before we assume that the element doesn't transition at all.
+const MAX_TRANSITION_FRAMES = 2
+
+function getTransitions(node: HTMLElement) {
+  return node.getAnimations?.().filter((animation) => animation instanceof CSSTransition) ?? []
+}
+
+function transitionStateOf(node: HTMLElement) {
+  return [
+    node.getAttribute('data-closed'),
+    node.getAttribute('data-enter'),
+    node.getAttribute('data-leave'),
+  ].join('|')
+}
+
+function waitForTransition(node: HTMLElement | null, before: string, done: () => void) {
   let d = disposables()
   if (!node) return d.dispose
 
@@ -262,20 +283,36 @@ function waitForTransition(node: HTMLElement | null, done: () => void) {
     cancelled = true
   })
 
-  let transitions =
-    node.getAnimations?.().filter((animation) => animation instanceof CSSTransition) ?? []
-  // If there are no transitions, we can stop early.
-  if (transitions.length === 0) {
-    done()
-    return d.dispose
+  function check(node: HTMLElement, frames: number) {
+    if (cancelled) return
+
+    let transitions = getTransitions(node)
+
+    // Wait for all the transitions to complete.
+    if (transitions.length > 0) {
+      Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+        if (!cancelled) {
+          done()
+        }
+      })
+      return
+    }
+
+    // If there are no transitions, we can stop early. However, the element
+    // might still look exactly like it did before we started the transition.
+    // In that case React didn't commit the new classes to the DOM yet, which
+    // can happen when the main thread is busy and the commit happens _after_
+    // the frame we just checked in. Keep looking for a limited amount of
+    // frames before we conclude that there is nothing to wait for.
+    if (transitionStateOf(node) !== before || frames <= 0) {
+      done()
+      return
+    }
+
+    d.nextFrame(() => check(node, frames - 1))
   }
 
-  // Wait for all the transitions to complete.
-  Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
-    if (!cancelled) {
-      done()
-    }
-  })
+  check(node, MAX_TRANSITION_FRAMES)
 
   return d.dispose
 }
