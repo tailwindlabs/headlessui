@@ -848,6 +848,170 @@ describe('Transitions', () => {
   })
 })
 
+describe('Deferred transitions', () => {
+  // jsdom doesn't implement the Web Animations API and the polyfill from
+  // `jsdom-testing-mocks` doesn't provide a `CSSTransition` either, so we have
+  // to provide our own. This is only used to simulate transitions that show up
+  // _after_ the frame we initially looked for them in.
+  class FakeCSSTransition {
+    playState = 'running'
+    finished: Promise<void>
+
+    constructor(finished: Promise<void>) {
+      this.finished = finished
+    }
+  }
+
+  function waitForFrames(amount: number) {
+    return new Promise<void>((resolve) => {
+      let remaining = amount
+
+      function tick() {
+        if (remaining-- <= 0) return resolve()
+        requestAnimationFrame(tick)
+      }
+
+      requestAnimationFrame(tick)
+    })
+  }
+
+  async function withCSSTransition(cb: () => Promise<void>) {
+    let hadCSSTransition = Object.prototype.hasOwnProperty.call(window, 'CSSTransition')
+    let previous = (window as any).CSSTransition
+
+    ;(window as any).CSSTransition = FakeCSSTransition
+
+    try {
+      await cb()
+    } finally {
+      if (hadCSSTransition) (window as any).CSSTransition = previous
+      else delete (window as any).CSSTransition
+    }
+  }
+
+  it('should still transition when the new classes are applied after the next frame', () =>
+    withCSSTransition(async () => {
+      let afterLeave = jest.fn()
+
+      function Example() {
+        let [show, setShow] = useState(true)
+
+        return (
+          <>
+            <Transition
+              show={show}
+              leave="leave"
+              leaveFrom="leave-from"
+              leaveTo="leave-to"
+              afterLeave={afterLeave}
+            >
+              <span>Hello!</span>
+            </Transition>
+
+            <button data-testid="toggle" onClick={() => setShow((v) => !v)}>
+              Toggle
+            </button>
+          </>
+        )
+      }
+
+      let { container, getByTestId } = render(<Example />)
+      let element = container.querySelector('span')!
+
+      // Let the initial mount settle before we toggle.
+      await act(() => waitForFrames(5))
+
+      // The transition only becomes observable once React committed the new
+      // classes to the DOM. Until that happened — for example because the main
+      // thread was busy — the element still reports the state of the previous
+      // render and there are no animations to wait for.
+      let committed = false
+      let stale: Record<string, string | null> = {
+        'data-closed': element.getAttribute('data-closed'),
+        'data-enter': element.getAttribute('data-enter'),
+        'data-leave': element.getAttribute('data-leave'),
+      }
+
+      let getAttribute = element.getAttribute.bind(element)
+      element.getAttribute = (name: string) =>
+        !committed && name in stale ? stale[name] : getAttribute(name)
+
+      let finishedTransitions: (() => void) | null = null
+      let transitions = new Promise<void>((resolve) => {
+        finishedTransitions = resolve
+      })
+
+      let onLookup: (() => void) | null = null
+      let firstLookup = new Promise<void>((resolve) => {
+        onLookup = resolve
+      })
+
+      let lookups = 2
+      let animation = new FakeCSSTransition(transitions)
+      element.getAnimations = () => {
+        onLookup?.()
+
+        if (lookups-- > 0) return []
+
+        // The commit landed, the transition is observable now.
+        committed = true
+        return [animation as unknown as Animation]
+      }
+
+      fireEvent.click(getByTestId('toggle'))
+
+      // Wait until the transition is being looked for, the first lookups
+      // happen before the commit landed.
+      await act(() => firstLookup)
+      await act(() => waitForFrames(2))
+
+      // We are still transitioning, so the `afterLeave` event should not have
+      // fired yet.
+      expect(afterLeave).not.toHaveBeenCalled()
+
+      // Finish the transition
+      finishedTransitions!()
+      await waitForFrames(1)
+
+      expect(afterLeave).toHaveBeenCalledTimes(1)
+    }))
+
+  it('should not wait for transitions that never show up', () =>
+    withCSSTransition(async () => {
+      let afterEnter = jest.fn()
+
+      function Example() {
+        let [show, setShow] = useState(false)
+
+        return (
+          <>
+            <Transition
+              show={show}
+              enter="enter"
+              enterFrom="enter-from"
+              enterTo="enter-to"
+              afterEnter={afterEnter}
+            >
+              <span>Hello!</span>
+            </Transition>
+
+            <button data-testid="toggle" onClick={() => setShow((v) => !v)}>
+              Toggle
+            </button>
+          </>
+        )
+      }
+
+      let { getByTestId } = render(<Example />)
+
+      fireEvent.click(getByTestId('toggle'))
+
+      await waitForFrames(10)
+
+      expect(afterEnter).toHaveBeenCalledTimes(1)
+    }))
+})
+
 describe('Events', () => {
   xit(
     'should fire events for all the stages',
