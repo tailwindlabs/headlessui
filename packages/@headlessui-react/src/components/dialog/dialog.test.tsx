@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import React, { Fragment, createElement, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
@@ -609,6 +609,61 @@ describe('Rendering', () => {
       })
     )
   })
+})
+
+describe('Background inertness', () => {
+  it.each(['conditional', 'transition'] as const)(
+    'should hide the background for every newly mounted %s dialog',
+    async (mode) => {
+      function Example() {
+        let [openDialog, setOpenDialog] = useState<string | null>(null)
+
+        return (
+          <>
+            {['A', 'B'].map((name) => {
+              let close = () => setOpenDialog(null)
+              let contents = (
+                <Dialog.Panel>
+                  <Dialog.Title>Dialog {name}</Dialog.Title>
+                  <button onClick={close}>Close {name}</button>
+                </Dialog.Panel>
+              )
+
+              return (
+                <Fragment key={name}>
+                  <button onClick={() => setOpenDialog(name)}>Open {name}</button>
+                  {mode === 'transition' ? (
+                    <Transition show={openDialog === name}>
+                      <Dialog onClose={close}>{contents}</Dialog>
+                    </Transition>
+                  ) : openDialog === name ? (
+                    <Dialog open={true} onClose={close}>
+                      {contents}
+                    </Dialog>
+                  ) : null}
+                </Fragment>
+              )
+            })}
+          </>
+        )
+      }
+
+      let { container } = render(<Example />)
+      container.inert = false
+
+      for (let name of ['A', 'B', 'A']) {
+        await click(getByText(`Open ${name}`))
+        assertDialogTitle({ state: DialogState.Visible, textContent: `Dialog ${name}` })
+        expect(container).toHaveAttribute('aria-hidden', 'true')
+        expect(container.inert).toBe(true)
+
+        await click(getByText(`Close ${name}`))
+        await waitFor(() => expect(getDialog()).toBeNull())
+        expect(container).not.toHaveAttribute('aria-hidden')
+        expect(container.inert).toBe(false)
+      }
+    }
+  )
 })
 
 describe('Composition', () => {
