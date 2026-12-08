@@ -211,10 +211,13 @@ let InternalDialog = forwardRefWithAs(function InternalDialog<
       // contains the current dialog and the necessary focus guard elements.
       internalDialogRef.current?.closest<HTMLElement>('[data-headlessui-portal]') ?? null,
     ]),
-    disallowed: useEvent(() => [
-      // Disallow the "main" tree root node
-      mainTreeNode?.closest<HTMLElement>('body > *:not(#headlessui-portal-root)') ?? null,
-    ]),
+    disallowed: useCallback(
+      () => [
+        // Re-run the inert effect when the main tree node resolves after mounting.
+        mainTreeNode?.closest<HTMLElement>('body > *:not(#headlessui-portal-root)') ?? null,
+      ],
+      [mainTreeNode]
+    ),
   })
 
   // Ensure that the Dialog is the top layer when it is opened.
