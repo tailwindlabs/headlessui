@@ -799,6 +799,29 @@ describe('Rendering', () => {
     )
   })
 
+  it(
+    'should keep anchored popover focus guards out of pointer hit testing',
+    suppressConsoleLogs(async () => {
+      render(
+        <Popover>
+          <PopoverButton>Trigger</PopoverButton>
+          <PopoverPanel anchor="bottom">
+            <a href="#first">First</a>
+          </PopoverPanel>
+        </Popover>
+      )
+
+      await click(getPopoverButton())
+
+      let guards = document.querySelectorAll('[data-headlessui-focus-guard]')
+      expect(guards).toHaveLength(3)
+      for (let guard of guards) {
+        expect(guard).toHaveStyle({ pointerEvents: 'none' })
+        expect(guard).toHaveAttribute('aria-hidden', 'true')
+      }
+    })
+  )
+
   describe('Multiple `Popover.Button` warnings', () => {
     let spy = jest.spyOn(console, 'warn').mockImplementation(() => {})
     beforeEach(() => {
