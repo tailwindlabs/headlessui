@@ -48,6 +48,9 @@ function VisuallyHidden<TTag extends ElementType = typeof DEFAULT_VISUALLY_HIDDE
       clip: 'rect(0, 0, 0, 0)',
       whiteSpace: 'nowrap',
       borderWidth: '0',
+      ...((features & HiddenFeatures.Focusable) === HiddenFeatures.Focusable && {
+        pointerEvents: 'none',
+      }),
       ...((features & HiddenFeatures.Hidden) === HiddenFeatures.Hidden &&
         !((features & HiddenFeatures.Focusable) === HiddenFeatures.Focusable) && {
           display: 'none',
