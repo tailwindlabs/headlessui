@@ -543,6 +543,42 @@ describe('Rendering', () => {
     assertMenuLinkedWithMenuItem(items[2])
   })
 
+  it('should not crash when the active Menu.Item is removed while the Menu is open', async () => {
+    let clickSpy = jest.fn()
+
+    function Example({ hide = false }) {
+      return (
+        <Menu>
+          <Menu.Button>Trigger</Menu.Button>
+          <Menu.Items>
+            <Menu.Item as="button">Item 1</Menu.Item>
+            {!hide && <Menu.Item as="button">Item 2</Menu.Item>}
+            <Menu.Item as="button" onClick={clickSpy}>
+              Item 3
+            </Menu.Item>
+          </Menu.Items>
+        </Menu>
+      )
+    }
+
+    let { rerender } = render(<Example />)
+
+    // Open the Menu
+    await click(getMenuButton())
+
+    // Focus the last item
+    await press(Keys.End)
+    assertMenuLinkedWithMenuItem(getMenuItems()[2])
+
+    // Remove the second item, this shifts the index of the active item
+    rerender(<Example hide={true} />)
+    await act(async () => {})
+
+    // Pressing Enter should still activate the currently active item
+    await press(Keys.Enter)
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+  })
+
   it(
     'should be possible to open a menu programmatically via .click()',
     suppressConsoleLogs(async () => {
