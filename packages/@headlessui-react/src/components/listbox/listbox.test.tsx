@@ -891,6 +891,40 @@ describe('Rendering', () => {
     assertActiveListboxOption(options[2])
   })
 
+  it('should not crash when a Listbox.Option is removed while the Listbox is open', async () => {
+    let changeSpy = jest.fn()
+
+    function Example({ hide = false }) {
+      return (
+        <Listbox value={undefined} onChange={changeSpy}>
+          <Listbox.Button>Trigger</Listbox.Button>
+          <Listbox.Options>
+            <Listbox.Option value="a">Option 1</Listbox.Option>
+            {!hide && <Listbox.Option value="b">Option 2</Listbox.Option>}
+            <Listbox.Option value="c">Option 3</Listbox.Option>
+          </Listbox.Options>
+        </Listbox>
+      )
+    }
+
+    let { rerender } = render(<Example />)
+
+    // Open the Listbox
+    await click(getListboxButton())
+
+    // Focus the last option
+    await press(Keys.End)
+    assertActiveListboxOption(getListboxOptions()[2])
+
+    // Remove the second option, this shifts the index of the active option
+    rerender(<Example hide={true} />)
+    await act(async () => {})
+
+    // Pressing Enter should still select the currently active option
+    await press(Keys.Enter)
+    expect(changeSpy).toHaveBeenCalledWith('c')
+  })
+
   describe('Uncontrolled', () => {
     it('should be possible to use in an uncontrolled way', async () => {
       let handleSubmission = jest.fn()
