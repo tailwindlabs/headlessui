@@ -6,7 +6,7 @@ import {
   computeVisualPosition,
   detectMovement,
 } from '../../utils/element-movement'
-import { sortByDomNode } from '../../utils/focus-management'
+import { restoreFocusIfNecessary, sortByDomNode } from '../../utils/focus-management'
 import { match } from '../../utils/match'
 
 export enum MenuState {
@@ -359,6 +359,13 @@ let reducers: {
 }
 
 export class MenuMachine extends Machine<State, Actions> {
+  #pendingSubmitClose: (() => void) | null = null
+
+  #cancelPendingSubmitClose = () => {
+    this.#pendingSubmitClose?.()
+    this.#pendingSubmitClose = null
+  }
+
   static new({ id, __demoMode = false }: { id: string; __demoMode?: boolean }) {
     return new MenuMachine({
       id,
@@ -378,6 +385,9 @@ export class MenuMachine extends Machine<State, Actions> {
 
   constructor(initialState: State) {
     super(initialState)
+
+    this.disposables.add(this.#cancelPendingSubmitClose)
+    this.on(ActionTypes.CloseMenu, this.#cancelPendingSubmitClose)
 
     this.on(ActionTypes.RegisterItems, () => {
       // Schedule a sort of the items when the DOM is ready. This doesn't
@@ -426,6 +436,16 @@ export class MenuMachine extends Machine<State, Actions> {
   }
 
   actions = {
+    scheduleCloseAfterSubmitClick: () => {
+      if (this.#pendingSubmitClose) return false
+
+      this.#pendingSubmitClose = this.disposables.setTimeout(() => {
+        this.send({ type: ActionTypes.CloseMenu })
+        restoreFocusIfNecessary(this.state.buttonElement)
+      }, 0)
+      return true
+    },
+
     // Batched version to register multiple items at the same time
     registerItem: batch(() => {
       let items: { id: string; dataRef: MenuItemDataRef }[] = []

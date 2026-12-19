@@ -654,6 +654,27 @@ function ItemFn<TTag extends ElementType = typeof DEFAULT_ITEM_TAG>(
 
   let handleClick = useEvent((event: MouseEvent) => {
     if (disabled) return event.preventDefault()
+
+    let submitter = DOM.isElement(event.target)
+      ? event.target.closest<HTMLButtonElement | HTMLInputElement>('button,input')
+      : null
+
+    let items = machine.state.itemsElement
+    if (
+      machine.state.menuState === MenuState.Open &&
+      items !== null &&
+      submitter !== null &&
+      (submitter.type === 'submit' ||
+        (submitter.nodeName === 'INPUT' && submitter.type === 'image')) &&
+      submitter.form !== null &&
+      items.contains(submitter)
+    ) {
+      // A closing menu can disconnect the submitter or its form before the
+      // browser runs the click's default action.
+      if (!machine.actions.scheduleCloseAfterSubmitClick()) event.preventDefault()
+      return
+    }
+
     machine.send({ type: ActionTypes.CloseMenu })
     restoreFocusIfNecessary(machine.state.buttonElement)
   })
