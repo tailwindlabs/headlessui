@@ -2845,6 +2845,52 @@ describe('Keyboard interactions', () => {
 })
 
 describe('Mouse interactions', () => {
+  it.each(['inside', 'outside'])(
+    'should submit a form %s the menu before unmounting its submitter',
+    async (location) => {
+      let handleSubmit = jest.fn((event: React.FormEvent<HTMLFormElement>) =>
+        event.preventDefault()
+      )
+      let item = (
+        <MenuItem>
+          <button type="submit" form="menu-form">
+            Submit
+          </button>
+        </MenuItem>
+      )
+
+      render(
+        <>
+          {location === 'outside' && <form id="menu-form" onSubmit={handleSubmit} />}
+          <Menu>
+            <MenuButton>Trigger</MenuButton>
+            <MenuItems>
+              {location === 'inside' ? (
+                <form id="menu-form" onSubmit={handleSubmit}>
+                  {item}
+                </form>
+              ) : (
+                item
+              )}
+            </MenuItems>
+          </Menu>
+        </>
+      )
+
+      await click(getMenuButton())
+      let submitter = getMenuItems()[0]!
+      act(() => {
+        submitter.click()
+        submitter.click()
+      })
+
+      expect(handleSubmit).toHaveBeenCalledTimes(1)
+      assertMenu({ state: MenuState.Visible })
+
+      await waitFor(() => assertMenu({ state: MenuState.InvisibleUnmounted }))
+    }
+  )
+
   it(
     'should be possible to open a menu on click',
     suppressConsoleLogs(async () => {
