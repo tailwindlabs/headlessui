@@ -17,11 +17,7 @@ export function useElementSize(enabled: boolean, element: HTMLElement | null, un
 
     let d = disposables()
 
-    // requestAnimationFrame loop to catch any visual changes such as a
-    // `transform: scale` which wouldn't trigger a ResizeObserver
-    d.requestAnimationFrame(function run() {
-      d.requestAnimationFrame(run)
-
+    function updateSize() {
       setSize((current) => {
         let newSize = computeSize(element)
 
@@ -32,6 +28,16 @@ export function useElementSize(enabled: boolean, element: HTMLElement | null, un
 
         return newSize
       })
+    }
+
+    // Measure before the first paint so newly visible elements receive the correct size.
+    updateSize()
+
+    // requestAnimationFrame loop to catch any visual changes such as a
+    // `transform: scale` which wouldn't trigger a ResizeObserver
+    d.requestAnimationFrame(function run() {
+      d.requestAnimationFrame(run)
+      updateSize()
     })
 
     return () => {
