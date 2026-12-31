@@ -29,12 +29,10 @@ function VisuallyHidden<TTag extends ElementType = typeof DEFAULT_VISUALLY_HIDDE
   ref: Ref<HTMLElement>
 ) {
   let { features = HiddenFeatures.None, ...theirProps } = props
+  let isFocusable = (features & HiddenFeatures.Focusable) === HiddenFeatures.Focusable
   let ourProps = {
     ref,
-    'aria-hidden':
-      (features & HiddenFeatures.Focusable) === HiddenFeatures.Focusable
-        ? true
-        : theirProps['aria-hidden'] ?? undefined,
+    'aria-hidden': isFocusable ? true : theirProps['aria-hidden'] ?? undefined,
     hidden: (features & HiddenFeatures.Hidden) === HiddenFeatures.Hidden ? true : undefined,
     style: {
       position: 'fixed',
@@ -48,8 +46,9 @@ function VisuallyHidden<TTag extends ElementType = typeof DEFAULT_VISUALLY_HIDDE
       clip: 'rect(0, 0, 0, 0)',
       whiteSpace: 'nowrap',
       borderWidth: '0',
+      ...(isFocusable && { pointerEvents: 'none' }),
       ...((features & HiddenFeatures.Hidden) === HiddenFeatures.Hidden &&
-        !((features & HiddenFeatures.Focusable) === HiddenFeatures.Focusable) && {
+        !isFocusable && {
           display: 'none',
         }),
     },

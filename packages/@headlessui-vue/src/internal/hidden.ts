@@ -21,12 +21,10 @@ export let Hidden = defineComponent({
   setup(props, { slots, attrs }) {
     return () => {
       let { features, ...theirProps } = props
+      let isFocusable = (features & Features.Focusable) === Features.Focusable
       let ourProps = {
-        'aria-hidden':
-          (features & Features.Focusable) === Features.Focusable
-            ? true
-            : // @ts-ignore
-              theirProps['aria-hidden'] ?? undefined,
+        // @ts-ignore
+        'aria-hidden': isFocusable ? true : theirProps['aria-hidden'] ?? undefined,
         hidden: (features & Features.Hidden) === Features.Hidden ? true : undefined,
         style: {
           position: 'fixed',
@@ -40,8 +38,11 @@ export let Hidden = defineComponent({
           clip: 'rect(0, 0, 0, 0)',
           whiteSpace: 'nowrap',
           borderWidth: '0',
+          ...(isFocusable && { pointerEvents: 'none' }),
           ...((features & Features.Hidden) === Features.Hidden &&
-            !((features & Features.Focusable) === Features.Focusable) && { display: 'none' }),
+            !isFocusable && {
+              display: 'none',
+            }),
         },
       }
 

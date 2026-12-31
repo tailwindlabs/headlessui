@@ -1651,6 +1651,12 @@ describe('Keyboard interactions', () => {
         // Ensure the popover is open
         assertPopoverButton({ state: PopoverState.Visible })
 
+        let guards = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-headlessui-focus-guard]')
+        )
+        expect(guards).toHaveLength(3)
+        expect(guards.map((guard) => guard.style.pointerEvents)).toEqual(['none', 'none', 'none'])
+
         // Ensure the Link 1 is focused
         assertActiveElement(getByText('Link 1'))
 

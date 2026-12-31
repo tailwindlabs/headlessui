@@ -1298,6 +1298,12 @@ describe('Keyboard interactions', () => {
         // Open popover
         await click(getByText('Trigger'))
 
+        let guards = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-headlessui-focus-guard]')
+        )
+        expect(guards).toHaveLength(3)
+        expect(guards.map((guard) => guard.style.pointerEvents)).toEqual(['none', 'none', 'none'])
+
         // Verify we are focused on the first link
         await press(Keys.Tab)
         assertActiveElement(getByText('Link 1'))
